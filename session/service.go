@@ -146,6 +146,14 @@ func (s *Service) Create(opts CreateOpts) (string, error) {
 		}
 	}
 
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", fmt.Errorf("dir %s: %w", dir, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("dir %s: not a directory", dir)
+	}
+
 	// Ensure tmux session exists
 	if !s.runner.HasSession(s.cfg.Session) {
 		if err := s.runner.NewSession(s.cfg.Session, "dash", ""); err != nil {

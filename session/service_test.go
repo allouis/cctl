@@ -1,6 +1,7 @@
 package session
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -372,6 +373,34 @@ func TestCreateSafe(t *testing.T) {
 	}
 	if !s.Safe {
 		t.Error("expected safe=true")
+	}
+}
+
+func TestCreateMissingDir(t *testing.T) {
+	svc, _, runner := setupTest(t)
+
+	_, err := svc.Create(CreateOpts{Name: "ghost", Dir: "/tmp/cctl-does-not-exist-xyz"})
+	if err == nil {
+		t.Fatal("expected error for missing dir, got nil")
+	}
+	if len(runner.created) != 0 {
+		t.Errorf("no window should be created; got %v", runner.created)
+	}
+}
+
+func TestCreateDirIsFile(t *testing.T) {
+	svc, _, _ := setupTest(t)
+
+	f, err := os.CreateTemp("", "cctl-not-a-dir-*")
+	if err != nil {
+		t.Fatalf("tempfile: %v", err)
+	}
+	f.Close()
+	defer os.Remove(f.Name())
+
+	_, err = svc.Create(CreateOpts{Name: "ghost", Dir: f.Name()})
+	if err == nil {
+		t.Fatal("expected error for non-directory path, got nil")
 	}
 }
 
