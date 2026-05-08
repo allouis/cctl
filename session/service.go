@@ -369,10 +369,13 @@ func (s *Service) Resume(nameOrID string) error {
 	win := s.buildWindow(sess.SessionID, sess.Name, "", sess.TranscriptPath, sess.Harness, sess.Safe, true, sess.Workspace != "", sess.Dir)
 	log.Printf("session/resume: resolved command: %s", win.command)
 
-	// Use workspace dir if the session has one, otherwise the original CWD.
+	// Use workspace dir if the session has one, otherwise the original launch dir.
+	// CWD drifts as hooks report the working dir at each tool use, so it can't be
+	// trusted to point at the dir claude was originally launched from — and that
+	// matters because claude derives the transcript project from launch cwd.
 	// If the workspace dir is missing (pruned by Kill or an earlier `workspace prune`),
 	// recreate it so Resume always lands in a real isolated working copy.
-	dir := sess.CWD
+	dir := sess.Dir
 	if sess.Workspace != "" {
 		workDir := workspace.WorkspaceDir(s.cfg.Dir, sess.Workspace)
 		if info, err := os.Stat(workDir); err != nil || !info.IsDir() {

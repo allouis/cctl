@@ -18,6 +18,7 @@ type mockRunner struct {
 	sentKeys        []string
 	killed          []string
 	created         []string
+	createdDirs     []string
 	selected        []string
 }
 
@@ -27,6 +28,7 @@ func (m *mockRunner) SetEnv(session, key, value string) error         { return n
 func (m *mockRunner) UnsetEnv(session, key string) error              { return nil }
 func (m *mockRunner) NewWindow(session, window, command, dir string, env []string) (string, error) {
 	m.created = append(m.created, window)
+	m.createdDirs = append(m.createdDirs, dir)
 	return "@1", nil
 }
 func (m *mockRunner) ListWindows(session string) ([]tmux.Window, error) {
@@ -272,6 +274,26 @@ func TestResume(t *testing.T) {
 	}
 	if s.WindowID != "@1" {
 		t.Errorf("window_id = %q, want @1", s.WindowID)
+	}
+}
+
+// Resume must launch in the original launch dir, not the latest CWD —
+// CWD drifts via hooks, but claude looks up the transcript by launch cwd.
+func TestResumeUsesDirNotCWD(t *testing.T) {
+	svc, store, runner := setupTest(t)
+
+	store.CreateSession(db.Session{
+		SessionID: "s1", Name: "drift", ExecutorState: "DONE",
+		Dir: "/home/user/project", CWD: "/home/user/project/subdir",
+		UpdatedAt: 1000,
+	})
+
+	if err := svc.Resume("drift"); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+
+	if len(runner.createdDirs) != 1 || runner.createdDirs[0] != "/home/user/project" {
+		t.Errorf("createdDirs = %v, want [/home/user/project]", runner.createdDirs)
 	}
 }
 
