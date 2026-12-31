@@ -24,5 +24,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Node 25+ defines its own localStorage global, which shadows jsdom's and
+    // is undefined unless --localstorage-file is given.
+    execArgv: ["--no-experimental-webstorage"],
   },
 });
